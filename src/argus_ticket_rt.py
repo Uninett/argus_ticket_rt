@@ -1,12 +1,13 @@
 "Allow argus-server to create tickets in Request Tracker"
 
 import logging
+from collections import defaultdict
 from typing import List
 from urllib.parse import urljoin
 
 import requests
 import rt.exceptions as rt_exceptions
-from argus.incident.models import Incident
+from argus.incident.models import Incident, Tag
 from argus.incident.ticket.base import (
     TicketClientException,
     TicketCreationException,
@@ -50,11 +51,6 @@ class RequestTrackerPlugin(TicketPlugin):
         return endpoint, authentication, ticket_information
 
     @staticmethod
-    def convert_tags_to_dict(tag_dict: dict) -> dict:
-        incident_tags_list = [entry["tag"].split("=") for entry in tag_dict]
-        return {key: value for key, value in incident_tags_list}
-
-    @staticmethod
     def get_custom_fields(
         ticket_information: dict, serialized_incident: dict
     ) -> tuple[dict, List[str]]:
@@ -67,7 +63,7 @@ class RequestTrackerPlugin(TicketPlugin):
         else:
             del serialized_incident["end_time"]
 
-        incident_tags = RequestTrackerPlugin.convert_tags_to_dict(
+        tag_values_by_key = RequestTrackerPlugin.group_tag_values_by_key(
             serialized_incident["tags"]
         )
         custom_fields = dict()
@@ -78,11 +74,11 @@ class RequestTrackerPlugin(TicketPlugin):
         for key, field in custom_fields_mapping.items():
             if isinstance(field, dict):
                 # Information can be found in tags
-                custom_field = incident_tags.get(field["tag"], None)
-                if custom_field:
-                    custom_fields[key] = custom_field
-                else:
+                tag_values = tag_values_by_key.get(field["tag"])
+                if not tag_values:
                     missing_fields.append(field["tag"])
+                    continue
+                custom_fields[key] = tag_values
             else:
                 custom_field = serialized_incident.get(field, None)
                 if custom_field:
@@ -91,6 +87,22 @@ class RequestTrackerPlugin(TicketPlugin):
                     missing_fields.append(field)
 
         return custom_fields, missing_fields
+
+    @staticmethod
+    def group_tag_values_by_key(
+        serialized_tags: list[dict],
+    ) -> dict[str, list[str]]:
+        """
+        Takes a list of tags serialized by Argus (like {"tag":"a=b"}) and transforms
+        them into a dict with the tag key as key and the tag values as element of a
+        list (since multiple tags can have the same key)
+        """
+        tag_values_by_key = defaultdict(list)
+        for tag in serialized_tags:
+            tag_key, tag_value = Tag.split(tag["tag"])
+            tag_values_by_key[tag_key].append(tag_value)
+
+        return tag_values_by_key
 
     @staticmethod
     def create_client(endpoint, authentication):
