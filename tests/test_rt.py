@@ -138,6 +138,15 @@ class GetCustomFieldsTests(SimpleTestCase):
             "acked": False,
         }
 
+    def _add_tag_to_serialized_incident(self, tag: str):
+        self.serialized_incident["tags"].append(
+            {
+                "added_by": 200,
+                "added_time": "2020-08-10T11:26:14.550951+02:00",
+                "tag": tag,
+            }
+        )
+
     def test_given_set_custom_fields_then_return_set_values(self):
         ticket_information = {
             "custom_fields_set": {
@@ -185,13 +194,8 @@ class GetCustomFieldsTests(SimpleTestCase):
     def test_given_mapping_from_tags_with_multiple_values_then_return_list_of_values_from_incident(
         self,
     ):
-        self.serialized_incident["tags"].append(
-            {
-                "added_by": 200,
-                "added_time": "2020-08-10T11:26:14.550951+02:00",
-                "tag": "problem_type=another_problem",
-            }
-        )
+        self._add_tag_to_serialized_incident("problem_type=another_problem")
+
         ticket_information = {
             "custom_fields_mapping": {
                 "problem": {"tag": "problem_type"},
@@ -202,6 +206,38 @@ class GetCustomFieldsTests(SimpleTestCase):
             ticket_information, self.serialized_incident
         )
         self.assertEqual(custom_fields, {"problem": ["boxDown", "another_problem"]})
+        self.assertFalse(missing_fields)
+
+    def test_given_mapping_from_tag_with_equal_sign_then_return_correctly_split_tag(
+        self,
+    ):
+        self._add_tag_to_serialized_incident("url=https://example.com/?a=b")
+        ticket_information = {
+            "custom_fields_mapping": {
+                "link": {"tag": "url"},
+            }
+        }
+
+        custom_fields, missing_fields = RequestTrackerPlugin.get_custom_fields(
+            ticket_information, self.serialized_incident
+        )
+        self.assertEqual(custom_fields, {"link": ["https://example.com/?a=b"]})
+        self.assertFalse(missing_fields)
+
+    def test_given_mapping_from_tag_with_comma_then_return_correctly_split_tag(
+        self,
+    ):
+        self._add_tag_to_serialized_incident("aid=ABCD-1,/abc=1-frequency=XYZ,AB_CDEF")
+        ticket_information = {
+            "custom_fields_mapping": {
+                "id": {"tag": "aid"},
+            }
+        }
+
+        custom_fields, missing_fields = RequestTrackerPlugin.get_custom_fields(
+            ticket_information, self.serialized_incident
+        )
+        self.assertEqual(custom_fields, {"id": ["ABCD-1,/abc=1-frequency=XYZ,AB_CDEF"]})
         self.assertFalse(missing_fields)
 
     def test_given_mapping_from_missing_field_then_return_missing_fields(self):
