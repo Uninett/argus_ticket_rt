@@ -190,6 +190,7 @@ class RequestTrackerPlugin(TicketPlugin):
             LOG.exception(connection_error)
             raise TicketClientException(connection_error)
         except rt_exceptions.NotAllowedError:
+            permission_error = "Request Tracker: Authenticated client does not have sufficient permissions."
             LOG.exception(permission_error)
             raise TicketCreationException(permission_error)
         except Exception as e:
