@@ -64,7 +64,7 @@ to support V2, while RT 5.0.0 and later has the support included.
         }
         ```
 
-    2. Custom fields that are filled by attributes of the Argus incident. These are set in `custom_fields_mapping` with the name of the custom field as key and the name of the attribute as it is returned by the API  as value (e.g. `start_time`). If the information can be found in the tags the value consists of a dictionary with `tag` as the key and the name of the tag as the value (e.g. {"tag": "host"}).
+    2. Custom fields that are filled by attributes of the Argus incident. These are set in `custom_fields_mapping` with the name of the custom field as key and the name of the attribute as it is returned by the API  as value (e.g. `start_time`). If the information can be found in the tags the value consists of a dictionary with `tag` as the key and the name of the tag as the value (e.g. {"tag": "host"}). Argus allows an incident to have several tags with the same key, so all values of a mapped tag are sent to RT as a list. The RT custom field must allow multiple values to receive them all; a single-value custom field keeps only one of them.
 
         ```
         {
