@@ -185,7 +185,7 @@ class RequestTrackerPlugin(TicketPlugin):
                 ],
                 CustomFields=custom_fields,
             )
-        except rt_exceptions.ConnectionError:
+        except rt_exceptions.RtConnectionError:
             connection_error = "Request Tracker: Could not connect to Request Tracker."
             LOG.exception(connection_error)
             raise TicketClientException(connection_error)
