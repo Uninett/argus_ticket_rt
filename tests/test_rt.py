@@ -79,6 +79,23 @@ class CreateTicketErrorHandlingTests(SimpleTestCase):
         with self.assertRaisesMessage(TicketCreationException, error):
             RequestTrackerPlugin.create_ticket(self.serialized_incident)
 
+    def test_given_missing_permission_to_create_ticket_then_raise_ticket_creation_exception(
+        self,
+    ):
+        self.rt_client.tickets.create.side_effect = rt_exceptions.NotAllowedError()
+
+        with self.assertRaisesMessage(TicketCreationException, "permissions"):
+            RequestTrackerPlugin.create_ticket(self.serialized_incident)
+
+    def test_given_other_error_on_ticket_creation_then_raise_ticket_plugin_exception(
+        self,
+    ):
+        error = "Something broke"
+        self.rt_client.tickets.create.side_effect = RuntimeError(error)
+
+        with self.assertRaisesMessage(TicketPluginException, error):
+            RequestTrackerPlugin.create_ticket(self.serialized_incident)
+
 
 class GetTicketIdentifierTests(SimpleTestCase):
     def test_get_ticket_identifier_returns_ticket_id_for_valid_url(
