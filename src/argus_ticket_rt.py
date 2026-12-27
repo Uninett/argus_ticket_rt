@@ -162,7 +162,7 @@ class RequestTrackerPlugin(TicketPlugin):
             raise TicketCreationException(permission_error)
         except rt_exceptions.UnexpectedResponseError as e:
             unexpected_error = (
-                f"Request Tracker: An unexpected response was encountered: {e.message}."
+                f"Request Tracker: An unexpected response was encountered: {e}"
             )
             LOG.exception(unexpected_error)
             raise TicketCreationException(unexpected_error)

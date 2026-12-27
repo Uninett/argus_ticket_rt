@@ -1,6 +1,7 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from argus.incident.ticket.base import TicketPluginException
+import rt.exceptions as rt_exceptions
+from argus.incident.ticket.base import TicketCreationException, TicketPluginException
 from django.test import SimpleTestCase, override_settings
 
 from argus_ticket_rt import RequestTrackerPlugin
@@ -45,6 +46,38 @@ class RequestTrackerTicketPluginTests(SimpleTestCase):
 
         with self.assertRaises(TicketPluginException):
             rt_plugin.import_settings()
+
+
+@override_settings(
+    TICKET_ENDPOINT="https://example.com/",
+    TICKET_AUTHENTICATION_SECRET={"token": "value"},
+    TICKET_INFORMATION={"queue": "value"},
+)
+class CreateTicketErrorHandlingTests(SimpleTestCase):
+    def setUp(self):
+        rt_patcher = patch("argus_ticket_rt.Rt")
+        self.rt_client = rt_patcher.start().return_value
+        self.addCleanup(rt_patcher.stop)
+
+        self.serialized_incident = {
+            "start_time": "2011-11-11T11:11:11+02:00",
+            "end_time": "2011-11-11T11:11:12+02:00",
+            "details_url": "https://uninett.no/api/alerts/12345/",
+            "argus_url": "https://argus.example.com/incidents/10101",
+            "description": "Netbox 11 <12345> down.",
+            "tags": [],
+        }
+
+    def test_given_unexpected_response_to_queue_check_then_raise_ticket_creation_exception(
+        self,
+    ):
+        error = "Received status code 502 instead of 200."
+        self.rt_client.queues.get.side_effect = rt_exceptions.UnexpectedResponseError(
+            error
+        )
+
+        with self.assertRaisesMessage(TicketCreationException, error):
+            RequestTrackerPlugin.create_ticket(self.serialized_incident)
 
 
 class GetTicketIdentifierTests(SimpleTestCase):
